@@ -64,8 +64,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
-if not DEBUG:
-    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
+MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
 
 ROOT_URLCONF = 'schoolsched.urls'
 
@@ -97,7 +96,12 @@ if os.environ.get("DATABASE_URL"):
             ssl_require=not DEBUG,
         )
     }
-elif DEBUG:
+elif DEBUG or os.environ.get("ALLOW_EPHEMERAL_SQLITE", "").lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",

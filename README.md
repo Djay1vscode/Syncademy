@@ -25,15 +25,15 @@ py -3.14 manage.py test
 
 ## Deploy to Render
 
-The root `render.yaml` Blueprint creates the web service and its PostgreSQL database in Singapore. It uses a persistent PostgreSQL plan and an always-on web plan; current listed starting prices are approximately **US$6/month for PostgreSQL and US$7/month for the web service**, before taxes or additional usage. Review the plan and current pricing in Render before applying the Blueprint.
+The root `render.yaml` Blueprint creates only a Render web service in Singapore. It uses SQLite on the service's ephemeral filesystem, so no separate database service is created. Review current web-service pricing in Render before applying the Blueprint.
 
 1. Push this project to a GitHub or GitLab repository.
 2. In Render, choose **New → Blueprint**, connect the repository, and apply `render.yaml`.
-3. Render installs dependencies, collects static files, applies migrations, and deploys the app. It generates `SECRET_KEY` and connects PostgreSQL through `DATABASE_URL`.
+3. Render installs dependencies, collects static files, applies migrations, and deploys the app. It generates `SECRET_KEY` and enables SQLite.
 4. Create the first admin account using the service's Shell:
 
    ```sh
    python manage.py createsuperuser
    ```
 
-The deployed PostgreSQL database starts empty; the local `db.sqlite3` data is not copied automatically. Do not run `seed_data` in production because it creates a demo account with a known password. The `.gitignore` excludes local environment files and the SQLite database.
+This web-service-only setup is for demos and testing, not real school data: SQLite files on Render's ephemeral filesystem may be lost during a deploy, restart, or instance replacement, including student records and accounts. Local `db.sqlite3` data is not copied to Render. Do not run `seed_data` on a public service because it creates a demo account with a known password. For persistent production data, use a persistent database. The `.gitignore` excludes local environment files and the SQLite database.
