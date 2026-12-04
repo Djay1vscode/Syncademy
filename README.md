@@ -13,7 +13,7 @@ py -3.14 manage.py runserver
 
 Open http://127.0.0.1:8000/login/
 
-Demo admin: `admin` / `admin123`
+Local demo admin (after running `seed_data`): `admin` / `admin123`. This account is not created on Render.
 
 When adding a student, set the password on the student form. They can sign in with their student ID or email address and that password.
 
@@ -35,5 +35,7 @@ The root `render.yaml` Blueprint creates only a Render web service in Singapore.
    ```sh
    python manage.py createsuperuser
    ```
+
+Sign in using the username or email and password you entered. If the account exists but you need to reset its password, run `python manage.py changepassword <username>` in the service Shell.
 
 This web-service-only setup is for demos and testing, not real school data: SQLite files on Render's ephemeral filesystem may be lost during a deploy, restart, or instance replacement, including student records and accounts. Local `db.sqlite3` data is not copied to Render. Do not run `seed_data` on a public service because it creates a demo account with a known password. For persistent production data, use a persistent database. The `.gitignore` excludes local environment files and the SQLite database.
