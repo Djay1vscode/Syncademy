@@ -89,19 +89,15 @@ WSGI_APPLICATION = 'schoolsched.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-if os.environ.get("DATABASE_URL"):
+database_url = os.environ.get("DATABASE_URL")
+if database_url:
+    database_config = dj_database_url.parse(database_url, conn_max_age=600)
+    if not DEBUG and database_config["ENGINE"] == "django.db.backends.postgresql":
+        database_config.setdefault("OPTIONS", {}).setdefault("sslmode", "require")
     DATABASES = {
-        "default": dj_database_url.config(
-            conn_max_age=600,
-            ssl_require=not DEBUG,
-        )
+        "default": database_config,
     }
-elif DEBUG or os.environ.get("ALLOW_EPHEMERAL_SQLITE", "").lower() in {
-    "1",
-    "true",
-    "yes",
-    "on",
-}:
+elif DEBUG:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",

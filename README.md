@@ -25,11 +25,11 @@ py -3.14 manage.py test
 
 ## Deploy to Render
 
-The root `render.yaml` Blueprint creates only a Render web service in Singapore. It uses SQLite on the service's ephemeral filesystem, so no separate database service is created. Review current web-service pricing in Render before applying the Blueprint.
+The root `render.yaml` Blueprint creates one Render web service in Singapore with a 1 GB persistent disk mounted at `/var/data`. SQLite stores the database at `/var/data/db.sqlite3`, so account data survives service restarts and deploys without a separate database service. Review current web-service and disk pricing in Render before applying the Blueprint.
 
 1. Push this project to a GitHub or GitLab repository.
 2. In Render, choose **New → Blueprint**, connect the repository, and apply `render.yaml`.
-3. Render installs dependencies, collects static files, applies migrations, and deploys the app. It generates `SECRET_KEY` and enables SQLite.
+3. Render installs dependencies and collects static files during the build. At startup, it applies database migrations after the persistent disk is mounted, then starts the app. It generates `SECRET_KEY`.
 4. Create the first admin account using the service's Shell:
 
    ```sh
@@ -38,4 +38,4 @@ The root `render.yaml` Blueprint creates only a Render web service in Singapore.
 
 Sign in using the username or email and password you entered. If the account exists but you need to reset its password, run `python manage.py changepassword <username>` in the service Shell.
 
-This web-service-only setup is for demos and testing, not real school data: SQLite files on Render's ephemeral filesystem may be lost during a deploy, restart, or instance replacement, including student records and accounts. Local `db.sqlite3` data is not copied to Render. Do not run `seed_data` on a public service because it creates a demo account with a known password. For persistent production data, use a persistent database. The `.gitignore` excludes local environment files and the SQLite database.
+Only files stored under `/var/data` persist on the disk. This disk-backed SQLite setup is limited to one service instance and does not support zero-downtime deploys; for larger production workloads, use managed PostgreSQL. Existing local or ephemeral production database contents are not copied automatically, so back up any existing production data before switching. Create the production admin in the service Shell after the first deploy. Do not run `seed_data` on a public service because it creates a demo account with a known password. The `.gitignore` excludes local environment files and the local SQLite database.
