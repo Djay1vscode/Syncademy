@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ instructor }} - Syncademy{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ instructor }}</h1>
+    <p>{{ instructor.department }} · Employee ID {{ instructor.employee_id }}</p>
+  </div>
+  <a class="btn" href="{% url 'instructor_list' %}">Back to Instructors</a>
+</div>
+<div class="dashboard-grid">
+  <article class="card panel">
+    <h2>Profile</h2>
+    <dl class="detail-list">
+      <dt>Employee ID</dt><dd>{{ instructor.employee_id }}</dd>
+      <dt>Email</dt><dd>{{ instructor.email }}</dd>
+      <dt>Contact</dt><dd>{{ instructor.contact|default:"Not provided" }}</dd>
+      <dt>Department</dt><dd>{{ instructor.department }}</dd>
+      <dt>Status</dt>
+      <dd><span class="badge {% if instructor.active %}success{% else %}warning{% endif %}">{% if instructor.active %}Active{% else %}Inactive{% endif %}</span></dd>
+    </dl>
+  </article>
+  <article class="card panel">
+    <h2>Assigned Schedules</h2>
+    {% for row in schedule_rows %}
+    <div class="today-class">
+      <div>
+        <strong>{{ row.schedule.course.code }} — Sec {{ row.schedule.section }}</strong>
+        <small>{{ row.schedule.course.name }}</small>
+        <small>{{ row.days }} · {{ row.schedule.start_time|time:"g:i A" }}–{{ row.schedule.end_time|time:"g:i A" }}</small>
+        <small>{{ row.schedule.room }} · {{ row.schedule.academic_year }} · {{ row.schedule.semester }} · {{ row.schedule.get_status_display }}</small>
+      </div>
+    </div>
+    {% empty %}
+    <div class="empty-state">No schedules assigned.</div>
+    {% endfor %}
+  </article>
+</div>
+{% endblock %}

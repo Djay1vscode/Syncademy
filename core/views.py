@@ -7,21 +7,21 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.db import transaction
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import SetPasswordForm
 from django.db.models.deletion import ProtectedError
 from django.urls import reverse
 from datetime import timedelta
-from people.models import Instructor, Student
+from people.models import Course, Instructor, Student
 from schedules.models import Schedule
 from enrollment.models import Enrollment
 from core.models import ActivityLog, SystemSettings
 from schedules.services import find_schedule_conflicts
 from enrollment.services import validate_enrollment
 from schedules.forms import ScheduleForm
-from people.forms import InstructorForm, StudentForm
+from people.forms import CourseForm, InstructorForm, StudentForm
 from tasks.models import Task
 from functools import wraps
 
@@ -225,6 +225,66 @@ def schedule_form(request,instance=None):
     })
 
 @admin_required
+def course_list(request):
+    qs=Course.objects.annotate(
+        schedule_count=Count("schedules",distinct=True),
+    ).prefetch_related("schedules__instructor").order_by("code")
+    q=request.GET.get("q","").strip()
+    if q:
+        qs=qs.filter(Q(code__icontains=q)|Q(name__icontains=q))
+    page=Paginator(qs,10).get_page(request.GET.get("page"))
+    course_rows=[]
+    for course in page.object_list:
+        instructors_by_id={
+            schedule.instructor_id:schedule.instructor
+            for schedule in course.schedules.all()
+        }
+        course_rows.append({
+            "course":course,
+            "instructors":sorted(
+                instructors_by_id.values(),
+                key=lambda instructor:(instructor.last_name,instructor.first_name),
+            ),
+        })
+    return render(request,"people/courses.html",{
+        "page":page,
+        "course_rows":course_rows,
+        "q":q,
+    })
+
+@admin_required
+def course_add(request):
+    return course_form(request)
+
+@admin_required
+def course_edit(request,pk):
+    return course_form(request,get_object_or_404(Course,pk=pk))
+
+@admin_required
+def course_delete(request,pk):
+    if request.method!="POST":
+        raise PermissionDenied
+    course=get_object_or_404(Course,pk=pk)
+    try:
+        course.delete()
+    except ProtectedError:
+        messages.error(request,"This course cannot be removed while it has schedules.")
+    else:
+        messages.success(request,"Course removed.")
+    return redirect("course_list")
+
+def course_form(request,instance=None):
+    form=CourseForm(request.POST or None,instance=instance)
+    if request.method=="POST" and form.is_valid():
+        form.save()
+        messages.success(request,"Course saved successfully.")
+        return redirect("course_list")
+    return render(request,"people/form.html",{
+        "form":form,
+        "title":"Edit Course" if instance else "Add Course",
+    })
+
+@admin_required
 def instructor_list(request):
     qs=Instructor.objects.prefetch_related("schedules").all()
     q=request.GET.get("q")
@@ -236,6 +296,25 @@ def instructor_add(request):
     if request.method=="POST" and form.is_valid():
         form.save(); messages.success(request,"Instructor added."); return redirect("instructor_list")
     return render(request,"people/form.html",{"form":form,"title":"Add Instructor"})
+
+@admin_required
+def instructor_detail(request,pk):
+    instructor=get_object_or_404(Instructor,pk=pk)
+    day_names=dict(Schedule.DAYS)
+    schedules=Schedule.objects.filter(instructor=instructor).select_related(
+        "course"
+    ).order_by("start_time","course__code","section")
+    schedule_rows=[
+        {
+            "schedule":schedule,
+            "days":", ".join(day_names[day] for day in schedule.days),
+        }
+        for schedule in schedules
+    ]
+    return render(request,"people/instructor_detail.html",{
+        "instructor":instructor,
+        "schedule_rows":schedule_rows,
+    })
 
 @admin_required
 def student_list(request):

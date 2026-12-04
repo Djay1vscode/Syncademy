@@ -152,7 +152,7 @@ class StudentAccountTests(TestCase):
 
         self.assertContains(response,student.name)
         for url_name in (
-            "instructor_list","student_list","irregular","enrollment","reports","settings",
+            "course_list","instructor_list","student_list","irregular","enrollment","reports","settings",
         ):
             self.assertNotContains(response,f'href="{reverse(url_name)}"')
 
@@ -194,6 +194,9 @@ class StudentAccountTests(TestCase):
 
         urls=(
             reverse("instructor_list"),
+            reverse("course_list"),
+            reverse("course_add"),
+            reverse("instructor_detail",args=[1]),
             reverse("student_list"),
             reverse("student_detail",args=[student.pk]),
             reverse("irregular"),
@@ -334,3 +337,107 @@ class BootstrapAdminCommandTests(TestCase):
                 call_command("bootstrap_admin")
 
         self.assertFalse(User.objects.filter(username="admin").exists())
+
+
+class CourseDashboardTests(TestCase):
+    def setUp(self):
+        admin=User.objects.create_user(
+            username="course-admin",password="test-password",is_staff=True,
+        )
+        self.client.force_login(admin)
+
+    def test_course_can_be_added_and_assigned_to_instructor_by_schedule(self):
+        response=self.client.post(reverse("course_add"),{
+            "code":"CS401",
+            "name":"Distributed Systems",
+            "units":"3",
+        })
+        self.assertRedirects(response,reverse("course_list"))
+        course=Course.objects.get(code="CS401")
+        instructor=Instructor.objects.create(
+            employee_id="COURSE1",first_name="Ada",last_name="Lovelace",
+            email="ada.course@example.com",department="Computer Science",
+        )
+
+        schedule_form=self.client.get(reverse("schedule_add"))
+        self.assertContains(schedule_form,f'value="{course.pk}"')
+        self.assertContains(schedule_form,str(instructor))
+        response=self.client.post(reverse("schedule_add"),{
+            "course":str(course.pk),
+            "section":"A",
+            "days":["1","3"],
+            "start_time":"08:00",
+            "end_time":"09:00",
+            "room":"401",
+            "instructor":str(instructor.pk),
+            "title_color":"#10e7b7",
+            "academic_year":"2026-2027",
+            "semester":"1st Semester",
+            "status":"active",
+        })
+        self.assertRedirects(response,reverse("schedule_grid"))
+        self.assertTrue(
+            Schedule.objects.filter(course=course,instructor=instructor).exists()
+        )
+
+        dashboard=self.client.get(reverse("course_list"))
+        self.assertContains(dashboard,course.code)
+        self.assertContains(dashboard,str(instructor))
+        self.assertContains(dashboard,"Distributed Systems")
+
+    def test_course_with_schedule_cannot_be_deleted(self):
+        course=Course.objects.create(code="CS402",name="Cloud Systems",units=3)
+        instructor=Instructor.objects.create(
+            employee_id="COURSE2",first_name="Grace",last_name="Hopper",
+            email="grace.course@example.com",department="Computer Science",
+        )
+        Schedule.objects.create(
+            course=course,section="A",days=[1],start_time=time(8),end_time=time(9),
+            room="402",instructor=instructor,
+        )
+
+        response=self.client.post(
+            reverse("course_delete",args=[course.pk]),
+            follow=True,
+        )
+
+        self.assertTrue(Course.objects.filter(pk=course.pk).exists())
+        self.assertContains(response,"cannot be removed while it has schedules")
+
+
+class InstructorProfileTests(TestCase):
+    def test_admin_can_view_instructor_profile_and_assigned_schedules(self):
+        admin=User.objects.create_user(
+            username="instructor-admin",password="test-password",is_staff=True,
+        )
+        instructor=Instructor.objects.create(
+            employee_id="PROFILE1",first_name="Katherine",last_name="Johnson",
+            email="katherine.profile@example.com",contact="555-0101",
+            department="Mathematics",
+        )
+        course=Course.objects.create(code="MATH401",name="Orbital Mechanics",units=3)
+        Schedule.objects.create(
+            course=course,section="B",days=[1,3],start_time=time(10),end_time=time(11),
+            room="Math 101",instructor=instructor,
+        )
+        self.client.force_login(admin)
+
+        list_response=self.client.get(reverse("instructor_list"))
+        profile_response=self.client.get(
+            reverse("instructor_detail",args=[instructor.pk])
+        )
+
+        self.assertContains(
+            list_response,
+            f'href="{reverse("instructor_detail",args=[instructor.pk])}"',
+        )
+        for value in (
+            instructor.employee_id,
+            instructor.email,
+            instructor.contact,
+            course.code,
+            course.name,
+            "Monday, Wednesday",
+            "Math 101",
+        ):
+            self.assertContains(profile_response,value)

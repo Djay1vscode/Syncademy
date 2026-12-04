@@ -17,6 +17,7 @@
       {% if user.student_profile %}<a href="{% url 'student_status' %}" class="{% if request.resolver_match.url_name == 'student_status' %}active{% endif %}"><span>♧</span>Student Status</a>{% endif %}
       <a href="{% url 'schedule_grid' %}" class="{% if 'schedule' in request.resolver_match.url_name %}active{% endif %}" aria-current="{% if 'schedule' in request.resolver_match.url_name %}page{% endif %}"><span>▣</span>Schedule Management</a>
       {% if user.is_staff %}
+      <a href="{% url 'course_list' %}" class="{% if 'course' in request.resolver_match.url_name %}active{% endif %}"><span>▤</span>Courses</a>
       <a href="{% url 'instructor_list' %}" class="{% if 'instructor' in request.resolver_match.url_name %}active{% endif %}"><span>♙</span>Instructors</a>
       <a href="{% url 'student_list' %}" class="{% if 'student' in request.resolver_match.url_name %}active{% endif %}"><span>♧</span>Students</a>
       {% endif %}

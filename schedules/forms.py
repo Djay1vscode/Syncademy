@@ -24,6 +24,8 @@ class ScheduleForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["course"].help_text = "Choose a course from the Course Dashboard."
+        self.fields["instructor"].help_text = "Assign this schedule to an instructor."
         if self.instance.pk:
             self.initial["days"] = [str(day) for day in self.instance.days]
 

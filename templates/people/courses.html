@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Courses - Syncademy{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Course Dashboard</h1>
+    <p>{{ page.paginator.count }} courses · Manage courses and their scheduled instructor assignments</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'course_add' %}">＋ Add Course</a>
+</div>
+<form class="toolbar" method="get">
+  <input name="q" value="{{ q }}" placeholder="Search courses...">
+  <button class="btn" type="submit">Search</button>
+</form>
+<div class="card table-wrap">
+  <table class="table">
+    <thead>
+      <tr><th>Course</th><th>Units</th><th>Assigned Instructors</th><th>Schedules</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for row in course_rows %}
+      <tr>
+        <td data-label="Course"><strong>{{ row.course.code }}</strong><small>{{ row.course.name }}</small></td>
+        <td data-label="Units">{{ row.course.units }}</td>
+        <td data-label="Assigned Instructors">
+          {% for instructor in row.instructors %}
+          <a href="{% url 'instructor_detail' instructor.pk %}">{{ instructor }}</a>{% if not forloop.last %}, {% endif %}
+          {% empty %}
+          <span>Not assigned</span>
+          {% endfor %}
+        </td>
+        <td data-label="Schedules">{{ row.course.schedule_count }}</td>
+        <td>
+          <a class="icon-btn" href="{% url 'course_edit' row.course.pk %}" aria-label="Edit {{ row.course.code }}">✎</a>
+          <form method="post" action="{% url 'course_delete' row.course.pk %}" onsubmit="return confirm('Remove this course?');">
+            {% csrf_token %}
+            <button class="icon-btn" type="submit" aria-label="Delete {{ row.course.code }}">×</button>
+          </form>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5"><div class="empty-state">No courses found.</div></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "partials/pagination.html" with page_obj=page %}
+{% endblock %}
