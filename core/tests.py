@@ -259,7 +259,8 @@ class BootstrapAdminCommandTests(TestCase):
                 "DJANGO_SUPERUSER_EMAIL": "admin@example.com",
                 "DJANGO_SUPERUSER_PASSWORD": "A-unique-bootstrap-password-734",
             },
-        ):
+        ) as environment:
+            environment.pop("DJANGO_SUPERUSER_RESET_PASSWORD", None)
             call_command("bootstrap_admin")
 
         admin = User.objects.get(username="admin")
@@ -278,11 +279,31 @@ class BootstrapAdminCommandTests(TestCase):
         with patch.dict(
             os.environ,
             {"DJANGO_SUPERUSER_PASSWORD": "Another-valid-password-456"},
-        ):
+        ) as environment:
+            environment.pop("DJANGO_SUPERUSER_RESET_PASSWORD", None)
             call_command("bootstrap_admin")
 
         admin.refresh_from_db()
         self.assertEqual(admin.password, original_password)
+
+    def test_reset_secret_changes_existing_superuser_password(self):
+        admin = User.objects.create_superuser(
+            username="admin",
+            email="admin@example.com",
+            password="Existing-password-123",
+        )
+
+        with patch.dict(
+            os.environ,
+            {
+                "DJANGO_SUPERUSER_PASSWORD": "Initial-valid-password-456",
+                "DJANGO_SUPERUSER_RESET_PASSWORD": "New-valid-password-789",
+            },
+        ):
+            call_command("bootstrap_admin")
+
+        admin.refresh_from_db()
+        self.assertTrue(admin.check_password("New-valid-password-789"))
 
     def test_existing_non_superuser_username_is_rejected(self):
         User.objects.create_user(username="admin", password="ordinary-user-pass")
@@ -290,13 +311,26 @@ class BootstrapAdminCommandTests(TestCase):
         with patch.dict(
             os.environ,
             {"DJANGO_SUPERUSER_PASSWORD": "A-unique-bootstrap-password-734"},
-        ):
+        ) as environment:
+            environment.pop("DJANGO_SUPERUSER_RESET_PASSWORD", None)
             with self.assertRaises(CommandError):
                 call_command("bootstrap_admin")
 
     def test_missing_password_skips_bootstrap(self):
         with patch.dict(os.environ):
             os.environ.pop("DJANGO_SUPERUSER_PASSWORD", None)
+            os.environ.pop("DJANGO_SUPERUSER_RESET_PASSWORD", None)
             call_command("bootstrap_admin")
+
+        self.assertFalse(User.objects.filter(username="admin").exists())
+
+    def test_weak_reset_password_is_rejected(self):
+        with patch.dict(
+            os.environ,
+            {"DJANGO_SUPERUSER_RESET_PASSWORD": "admin123"},
+        ) as environment:
+            environment.pop("DJANGO_SUPERUSER_PASSWORD", None)
+            with self.assertRaises(CommandError):
+                call_command("bootstrap_admin")
 
         self.assertFalse(User.objects.filter(username="admin").exists())

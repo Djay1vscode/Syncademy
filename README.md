@@ -29,8 +29,8 @@ The root `render.yaml` Blueprint creates one Render web service in Singapore wit
 
 1. Push this project to a GitHub or GitLab repository.
 2. In Render, choose **New → Blueprint**, connect the repository, and apply `render.yaml`.
-3. Before deploying, set `DJANGO_SUPERUSER_PASSWORD` as a secret in the service's Environment settings. Optionally set `DJANGO_SUPERUSER_USERNAME` (defaults to `admin`) and `DJANGO_SUPERUSER_EMAIL`.
+3. Before deploying, set `DJANGO_SUPERUSER_PASSWORD` as a secret in the service's Environment settings. Optionally set `DJANGO_SUPERUSER_USERNAME` (defaults to `admin`) and `DJANGO_SUPERUSER_EMAIL`. To change an existing admin password without the Shell, set `DJANGO_SUPERUSER_RESET_PASSWORD`; it takes precedence over the initial password variable.
 4. Render installs dependencies and collects static files during the build. At startup, it applies migrations after the disk is mounted, creates the initial superuser if it does not exist, then starts the app. It generates `SECRET_KEY`.
-5. After the first successful deploy, remove `DJANGO_SUPERUSER_PASSWORD` from the service environment. The bootstrap leaves existing superusers unchanged; use a stronger password than the local demo credentials.
+5. After the successful deploy, remove whichever password variable you set from the service environment. The initial-password variable creates an account only if missing; the reset variable updates the configured superuser. Both passwords must pass Django's validators.
 
 Only files stored under `/var/data` persist on the disk. This disk-backed SQLite setup is limited to one service instance and does not support zero-downtime deploys; for larger production workloads, use managed PostgreSQL. Existing local or ephemeral production database contents are not copied automatically, so back up any existing production data before switching. Do not run `seed_data` on a public service because it creates a demo account with a known password. The `.gitignore` excludes local environment files and the local SQLite database.
