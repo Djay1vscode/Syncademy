@@ -1,5 +1,10 @@
+import os
 from datetime import time
+from unittest.mock import patch
+
 from django.contrib.auth.models import User
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -243,3 +248,55 @@ class StudentAccountTests(TestCase):
         self.assertContains(tasks_response,own_task.title)
         self.assertNotContains(tasks_response,"Other assignment")
         self.assertNotContains(tasks_response,reverse("task_add"))
+
+
+class BootstrapAdminCommandTests(TestCase):
+    def test_creates_superuser_from_environment_password(self):
+        with patch.dict(
+            os.environ,
+            {
+                "DJANGO_SUPERUSER_USERNAME": "admin",
+                "DJANGO_SUPERUSER_EMAIL": "admin@example.com",
+                "DJANGO_SUPERUSER_PASSWORD": "A-unique-bootstrap-password-734",
+            },
+        ):
+            call_command("bootstrap_admin")
+
+        admin = User.objects.get(username="admin")
+        self.assertTrue(admin.is_staff)
+        self.assertTrue(admin.is_superuser)
+        self.assertTrue(admin.check_password("A-unique-bootstrap-password-734"))
+
+    def test_existing_superuser_is_not_reset(self):
+        admin = User.objects.create_superuser(
+            username="admin",
+            email="admin@example.com",
+            password="Existing-password-123",
+        )
+        original_password = admin.password
+
+        with patch.dict(
+            os.environ,
+            {"DJANGO_SUPERUSER_PASSWORD": "Another-valid-password-456"},
+        ):
+            call_command("bootstrap_admin")
+
+        admin.refresh_from_db()
+        self.assertEqual(admin.password, original_password)
+
+    def test_existing_non_superuser_username_is_rejected(self):
+        User.objects.create_user(username="admin", password="ordinary-user-pass")
+
+        with patch.dict(
+            os.environ,
+            {"DJANGO_SUPERUSER_PASSWORD": "A-unique-bootstrap-password-734"},
+        ):
+            with self.assertRaises(CommandError):
+                call_command("bootstrap_admin")
+
+    def test_missing_password_skips_bootstrap(self):
+        with patch.dict(os.environ):
+            os.environ.pop("DJANGO_SUPERUSER_PASSWORD", None)
+            call_command("bootstrap_admin")
+
+        self.assertFalse(User.objects.filter(username="admin").exists())

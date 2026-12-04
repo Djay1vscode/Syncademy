@@ -5,7 +5,7 @@ services:
     plan: 0.5c-512mb
     region: singapore
     buildCommand: bash ./build.sh
-    startCommand: python manage.py migrate --noinput && exec python -m gunicorn schoolsched.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --timeout 120
+    startCommand: python manage.py migrate --noinput && python manage.py bootstrap_admin && exec python -m gunicorn schoolsched.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --timeout 120
     healthCheckPath: /login/
     disk:
       name: syncademy-data
@@ -20,3 +20,5 @@ services:
         generateValue: true
       - key: DATABASE_URL
         value: "sqlite:////var/data/db.sqlite3"
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false
