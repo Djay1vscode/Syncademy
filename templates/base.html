@@ -1,0 +1,39 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}Syncademy{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'css/schedule-grid.css' %}">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><span class="brand-mark">⚡</span><strong>Syncademy</strong><button class="icon-btn sidebar-close" id="sidebarClose" aria-label="Close navigation">‹</button></div>
+    <nav class="nav" aria-label="Primary">
+      <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" aria-current="{% if request.resolver_match.url_name == 'dashboard' %}page{% endif %}"><span>▦</span>Dashboard</a>
+      {% if user.student_profile %}<a href="{% url 'student_status' %}" class="{% if request.resolver_match.url_name == 'student_status' %}active{% endif %}"><span>♧</span>Student Status</a>{% endif %}
+      <a href="{% url 'schedule_grid' %}" class="{% if 'schedule' in request.resolver_match.url_name %}active{% endif %}" aria-current="{% if 'schedule' in request.resolver_match.url_name %}page{% endif %}"><span>▣</span>Schedule Management</a>
+      {% if user.is_staff %}
+      <a href="{% url 'instructor_list' %}" class="{% if 'instructor' in request.resolver_match.url_name %}active{% endif %}"><span>♙</span>Instructors</a>
+      <a href="{% url 'student_list' %}" class="{% if 'student' in request.resolver_match.url_name %}active{% endif %}"><span>♧</span>Students</a>
+      {% endif %}
+      {% if user.is_staff %}
+      <a href="{% url 'enrollment' %}" class="{% if request.resolver_match.url_name == 'enrollment' %}active{% endif %}"><span>▤</span>Enrollment</a>
+      <a href="{% url 'irregular' %}" class="{% if request.resolver_match.url_name == 'irregular' %}active{% endif %}"><span>♟</span>Irregular Students</a>
+      {% endif %}
+      <a href="{% url 'tasks' %}" class="{% if request.resolver_match.url_name == 'tasks' %}active{% endif %}"><span>▰</span>Assignments</a>
+      {% if user.is_staff %}
+      <a href="{% url 'reports' %}" class="{% if request.resolver_match.url_name == 'reports' %}active{% endif %}"><span>▥</span>Reports</a>
+      {% endif %}
+      {% if user.is_staff %}<a href="{% url 'settings' %}" class="{% if request.resolver_match.url_name == 'settings' %}active{% endif %}"><span>⚙</span>Settings</a>{% endif %}
+    </nav>
+    <div class="user-card">{% if user.student_profile %}<span class="avatar">{{ user.student_profile.initials }}</span><div><strong>{{ user.student_profile.name }}</strong><small>Student · {{ user.student_profile.student_id }}</small></div>{% else %}<span class="avatar">AD</span><div><strong>{{ user.get_full_name|default:"Admin User" }}</strong><small>{{ user.email|default:"Administrator" }}</small></div>{% endif %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="icon-btn" aria-label="Sign out">↪</button></form></div>
+  </aside>
+  <main class="main"><header class="mobile-top"><button class="icon-btn" id="menuButton" aria-label="Open navigation">☰</button></header>{% block content %}{% endblock %}</main>
+</div>
+{% if messages %}<div class="toast-region" aria-live="polite">{% for message in messages %}<div class="toast toast-{{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+<script src="{% static 'js/app.js' %}"></script>
+</body></html>

@@ -1,0 +1,245 @@
+from datetime import time
+from django.contrib.auth.models import User
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+from enrollment.models import Enrollment
+from core.models import SystemSettings
+from people.models import Course, Instructor, Student
+from schedules.models import Schedule
+from tasks.models import Task
+
+
+class ScheduleGridDisplayTests(TestCase):
+    def test_multi_hour_schedule_renders_as_one_badge(self):
+        user=User.objects.create_user(username="admin",password="test-password",is_staff=True)
+        instructor=Instructor.objects.create(
+            employee_id="GRID1",first_name="Grid",last_name="Teacher",
+            email="grid@example.com",department="CS",
+        )
+        course=Course.objects.create(code="GRID101",name="Grid Course",units=3)
+        first_schedule=Schedule.objects.create(
+            course=course,section="A",days=[1],start_time=time(8),
+            end_time=time(10),room="201",instructor=instructor,
+            academic_year="2026-2027",semester="1st Semester",
+        )
+        Schedule.objects.create(
+            course=course,section="B",days=[1],start_time=time(8,30),
+            end_time=time(9,30),room="202",instructor=instructor,
+            title_color="#58a8ff",
+            academic_year="2026-2027",semester="1st Semester",
+        )
+        self.client.force_login(user)
+
+        response=self.client.get(reverse("schedule_grid"),{"week":"2026-12-07"})
+
+        self.assertEqual(response.status_code,200)
+        content=response.content.decode()
+        self.assertEqual(content.count('class="class-badge"'),2)
+        self.assertIn("left:calc(0.0% + 3px);width:calc(50.0% - 6px)",content)
+        self.assertIn("left:calc(50.0% + 3px);width:calc(50.0% - 6px)",content)
+        self.assertIn('style="color:#58a8ff"',content)
+        self.assertIn(
+            f'href="{reverse("schedule_edit",args=[first_schedule.pk])}"',
+            content,
+        )
+        response=self.client.post(reverse("schedule_delete",args=[first_schedule.pk]))
+        self.assertRedirects(response,reverse("schedule_grid"))
+        self.assertFalse(Schedule.objects.filter(pk=first_schedule.pk).exists())
+
+
+class StudentAccountTests(TestCase):
+    def test_student_dashboard_hides_admin_metrics_and_status_shows_profile(self):
+        user=User.objects.create_user(username="status-user",password="test-password")
+        student=Student.objects.create(
+            user=user,student_id="2026-0102",name="Status Student",
+            email="status@example.com",program="BSCS",department="Computing",
+            year_level=2,section="A",
+        )
+        instructor=Instructor.objects.create(
+            employee_id="STATUS1",first_name="Status",last_name="Teacher",
+            email="status.teacher@example.com",department="Computing",
+        )
+        course=Course.objects.create(code="CS201",name="Data Structures",units=3)
+        schedule=Schedule.objects.create(
+            course=course,section="A",days=[1],start_time=time(8),end_time=time(9),
+            room="201",instructor=instructor,
+        )
+        Enrollment.objects.create(student=student,schedule=schedule)
+        self.client.force_login(user)
+
+        dashboard=self.client.get(reverse("dashboard"))
+        status=self.client.get(reverse("student_status"))
+
+        for label in ("Total Students","Enrolled Students","Irregular Students","Overall Enrollment"):
+            self.assertNotContains(dashboard,label)
+        self.assertContains(dashboard,reverse("student_status"))
+        for value in (student.name,student.student_id,"Computing","CS201","Data Structures","2","A"):
+            self.assertContains(status,value)
+        self.assertContains(status,"Regular")
+
+        student.status="irregular"
+        student.save(update_fields=["status"])
+        status=self.client.get(reverse("student_status"))
+        self.assertContains(status,"Multiple Sections")
+
+    def test_current_semester_is_used_by_dashboard_and_schedule_views(self):
+        admin=User.objects.create_user(username="term-admin",password="test-password",is_staff=True)
+        settings=SystemSettings.objects.create(
+            academic_year="2027-2028",semester="2nd Semester",
+        )
+        self.client.force_login(admin)
+
+        dashboard=self.client.get(reverse("dashboard"))
+        grid=self.client.get(reverse("schedule_grid"))
+        schedule_form=self.client.get(reverse("schedule_add"))
+
+        self.assertContains(dashboard,"AY 2027-2028 · 2nd Semester")
+        self.assertContains(grid,"AY 2027-2028 2nd Semester")
+        self.assertContains(schedule_form,'value="2027-2028"')
+        self.assertContains(schedule_form,'value="2nd Semester"')
+
+        response=self.client.post(reverse("settings"),{
+            "academic_year":"2028-2029",
+            "semester":"Summer",
+            "institution_name":settings.institution_name,
+        })
+        self.assertRedirects(response,reverse("settings"))
+        self.assertContains(self.client.get(reverse("dashboard")),"AY 2028-2029 · Summer")
+
+    def test_student_password_creates_account_that_can_sign_in_by_email(self):
+        self.client.force_login(User.objects.create_user(
+            username="admin",password="test-password",is_staff=True,
+        ))
+        password="StuDent!Strong-2026"
+        response=self.client.post(reverse("student_add"),{
+            "student_id":"2026-0900",
+            "name":"New Student",
+            "email":"new.student@university.edu",
+            "program":"BSCS",
+            "year_level":"3",
+            "section":"A",
+            "status":"irregular",
+            "password":password,
+        })
+        self.assertRedirects(response,reverse("student_list"))
+
+        student_user=User.objects.get(username="2026-0900")
+        self.assertTrue(student_user.check_password(password))
+        self.client.logout()
+        login_response=self.client.post(reverse("login"),{
+            "username":"new.student@university.edu",
+            "password":password,
+        })
+        self.assertRedirects(login_response,reverse("dashboard"))
+
+    def test_student_sidebar_shows_profile_and_hides_admin_links(self):
+        user=User.objects.create_user(
+            username="2026-0999",email="student.account@example.com",password="test-password",
+        )
+        student=Student.objects.create(
+            user=user,student_id="2026-0999",name="Taylor Student",
+            email="student.account@example.com",program="BSCS",year_level=2,section="A",
+        )
+        self.client.force_login(user)
+
+        response=self.client.get(reverse("dashboard"))
+
+        self.assertContains(response,student.name)
+        for url_name in (
+            "instructor_list","student_list","irregular","enrollment","reports","settings",
+        ):
+            self.assertNotContains(response,f'href="{reverse(url_name)}"')
+
+    def test_student_detail_shows_username_and_allows_secure_password_reset(self):
+        admin=User.objects.create_user(username="admin",password="test-password",is_staff=True)
+        student_user=User.objects.create_user(
+            username="2026-0997",email="password.student@example.com",password="old-password",
+        )
+        student=Student.objects.create(
+            user=student_user,student_id="2026-0997",name="Password Student",
+            email="password.student@example.com",program="BSCS",year_level=2,section="A",
+        )
+        self.client.force_login(admin)
+
+        response=self.client.get(reverse("student_detail",args=[student.pk]))
+        self.assertContains(response,student_user.username)
+        self.assertContains(response,"Hidden for security")
+        self.assertNotContains(response,student_user.password)
+
+        new_password="New!Strong-password-2026"
+        response=self.client.post(reverse("student_detail",args=[student.pk]),{
+            "new_password1":new_password,
+            "new_password2":new_password,
+            "reset_password":"1",
+        })
+        self.assertRedirects(response,reverse("student_detail",args=[student.pk]))
+        student_user.refresh_from_db()
+        self.assertTrue(student_user.check_password(new_password))
+
+    def test_student_cannot_open_admin_only_pages_directly(self):
+        user=User.objects.create_user(
+            username="2026-0998",email="another.student@example.com",password="test-password",
+        )
+        student=Student.objects.create(
+            user=user,student_id="2026-0998",name="Another Student",
+            email="another.student@example.com",program="BSCS",year_level=2,section="A",
+        )
+        self.client.force_login(user)
+
+        urls=(
+            reverse("instructor_list"),
+            reverse("student_list"),
+            reverse("student_detail",args=[student.pk]),
+            reverse("irregular"),
+            reverse("enrollment"),
+            reverse("reports"),
+            reverse("schedule_add"),
+            reverse("task_add"),
+        )
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code,403)
+        self.assertEqual(self.client.post(reverse("schedule_add"),{}).status_code,403)
+        self.assertEqual(self.client.post(reverse("task_add"),{}).status_code,403)
+
+    def test_student_sees_only_enrolled_schedules_and_tasks(self):
+        student_user=User.objects.create_user(username="enrolled",password="test-password")
+        student=Student.objects.create(
+            user=student_user,student_id="2026-0101",name="Enrolled Student",
+            email="enrolled@example.com",program="BSCS",year_level=1,section="A",
+        )
+        instructor=Instructor.objects.create(
+            employee_id="OWN1",first_name="Own",last_name="Teacher",
+            email="own@example.com",department="CS",
+        )
+        course=Course.objects.create(code="OWN101",name="Own Course",units=3)
+        own_schedule=Schedule.objects.create(
+            course=course,section="A",days=[1],start_time=time(8),end_time=time(9),
+            room="101",instructor=instructor,
+        )
+        other_schedule=Schedule.objects.create(
+            course=course,section="B",days=[2],start_time=time(9),end_time=time(10),
+            room="102",instructor=instructor,
+        )
+        Enrollment.objects.create(student=student,schedule=own_schedule)
+        own_task=Task.objects.create(
+            title="Own assignment",due_datetime=timezone.now(),schedule=own_schedule,instructor=instructor,
+        )
+        Task.objects.create(
+            title="Other assignment",due_datetime=timezone.now(),schedule=other_schedule,instructor=instructor,
+        )
+        self.client.force_login(student_user)
+
+        schedule_response=self.client.get(reverse("schedule_grid"),{"week":"2026-12-07"})
+        list_response=self.client.get(reverse("schedule_list"))
+        tasks_response=self.client.get(reverse("tasks"))
+
+        self.assertContains(schedule_response,"OWN101")
+        self.assertNotContains(schedule_response,"Sec B")
+        self.assertNotContains(schedule_response,reverse("schedule_add"))
+        self.assertContains(list_response,"OWN101")
+        self.assertNotContains(list_response,"Sec B")
+        self.assertContains(tasks_response,own_task.title)
+        self.assertNotContains(tasks_response,"Other assignment")
+        self.assertNotContains(tasks_response,reverse("task_add"))

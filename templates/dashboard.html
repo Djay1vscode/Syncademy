@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block title %}Dashboard - Syncademy{% endblock %}{% block content %}
+<div class="page-head"><div><h1>Dashboard</h1><p>{% now "l, F j, Y" %}</p></div><div class="term-pill"><span></span> AY {{ settings.academic_year }} · {{ settings.semester }}</div></div>
+{% if user.is_staff %}
+<section class="stat-grid">
+<article class="card stat"><div class="stat-icon mint">♧</div><strong>{{ students }}</strong><span>Total Students</span><small>5 irregular</small></article>
+<article class="card stat"><div class="stat-icon blue">♙</div><strong>{{ instructors }}</strong><span>Total Instructors</span><small>Active</small></article>
+<article class="card stat"><div class="stat-icon purple">▣</div><strong>{{ schedules }}</strong><span>Active Schedules</span><small>AY {{ settings.academic_year }}</small></article>
+<article class="card stat"><div class="stat-icon amber">▤</div><strong>{{ enrolled }}</strong><span>Enrolled Students</span><small>Regular + irregular</small></article>
+<article class="card stat"><div class="stat-icon red">♟</div><strong>{{ irregular }}</strong><span>Irregular Students</span><small>Custom schedules</small></article>
+</section>
+{% else %}
+<div class="page-head"><div><h2>Welcome, {{ student.name|default:user.get_full_name }}</h2><p>Your classes for the current term</p></div><a class="btn" href="{% url 'student_status' %}">View Student Status</a></div>
+{% endif %}
+<section class="dashboard-grid">
+{% if user.is_staff %}
+<article class="card panel"><h2>Overall Enrollment</h2><div class="enrollment-ring"><strong>85%</strong></div><p>{{ enrolled }} enrollments recorded</p></article>
+{% endif %}
+<article class="card panel classes-panel"><h2>Today's Classes</h2>{% for schedule in today_classes %}<div class="today-class"><time>{{ schedule.start_time|time:"g:i A" }}</time><div><strong>{{ schedule.course.code }} — Sec {{ schedule.section }}</strong><small>{{ schedule.course.name }}</small><small>Room {{ schedule.room }} · Prof. {{ schedule.instructor.last_name }}</small></div></div>{% empty %}<div class="empty-state">No classes scheduled</div>{% endfor %}</article>
+{% if user.is_staff %}
+<article class="card panel activity-panel"><h2>Recent Activity <span>⌁</span></h2>{% for activity in activities %}<div class="activity"><span class="activity-dot">▣</span><div><strong>{{ activity.text }}</strong><small>{{ activity.created_at|timesince }} ago</small></div></div>{% empty %}<div class="activity"><span class="activity-dot">▣</span><div><strong>System ready</strong><small>Just now</small></div></div>{% endfor %}</article>
+{% endif %}
+</section>
+{% endblock %}

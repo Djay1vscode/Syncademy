@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}Student Status - Syncademy{% endblock %}{% block content %}
+<div class="page-head"><div><h1>Student Status</h1><p>Your student profile and enrollment status</p></div><span class="badge {% if student.status == 'irregular' %}warning{% else %}success{% endif %}">{{ student.get_status_display }}</span></div>
+<article class="card panel student-status-card"><dl class="detail-list">
+<dt>Name</dt><dd>{{ student.name }}</dd>
+<dt>ID</dt><dd>{{ student.student_id }}</dd>
+<dt>Department</dt><dd>{{ student.department|default:"Not specified" }}</dd>
+<dt>Course Enrolled</dt><dd>{% for enrollment in student.enrollments.all %}{{ enrollment.schedule.course.code }} — {{ enrollment.schedule.course.name }}{% if not forloop.last %}<br>{% endif %}{% empty %}No enrolled courses{% endfor %}</dd>
+<dt>Year-Level</dt><dd>{{ student.get_year_level_display }}</dd>
+<dt>Section</dt><dd>{% if student.status == "irregular" %}Multiple Sections{% else %}{{ student.section }}{% endif %}</dd>
+</dl></article>
+{% endblock %}
